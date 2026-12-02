@@ -23,7 +23,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-BASE = os.getenv("VIDEO_API", "https://openbot.ink").rstrip("/")
+BASE = os.getenv("VIDEO_API", "https://openbot-web2-enuehak-dev.apps.rm2.thpm.p1.openshiftapps.com").rstrip("/")
 MAX_JOBS = int(os.getenv("MAX_JOBS", "2"))
 MAX_SECONDS = float(os.getenv("MAX_SECONDS", "60"))
 UA = {"User-Agent": "openbot-master/1.0 (+https://openbot.ink)"}
