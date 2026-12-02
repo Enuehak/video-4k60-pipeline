@@ -29,6 +29,15 @@ MAX_SECONDS = float(os.getenv("MAX_SECONDS", "60"))
 UA = {"User-Agent": "openbot-master/1.0 (+https://openbot.ink)"}
 
 
+def retarget(url: str) -> str:
+    """Serve every call from the router host: openbot.ink's chain misses the intermediate CA."""
+    from urllib.parse import urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    base = urlsplit(BASE)
+    return urlunsplit((base.scheme, base.netloc, parts.path, parts.query, ""))
+
+
 def http(url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 600):
     merged = dict(UA)
     if headers:
@@ -89,12 +98,12 @@ def handle(item: dict, workdir: Path) -> str:
         return "skip length=%.1f" % duration
     src = workdir / ("%s-src.mp4" % job_id)
     dst = workdir / ("%s-master.mp4" % job_id)
-    status, body = http(item["source_url"], timeout=900)
+    status, body = http(retarget(item["source_url"]), timeout=900)
     if status != 200 or len(body) < 20000:
         return "source %d" % status
     src.write_bytes(body)
     info = master(src, dst, height, duration)
-    post_status, post_body = http(item["ingest_url"], data=dst.read_bytes(),
+    post_status, post_body = http(retarget(item["ingest_url"]), data=dst.read_bytes(),
                                   headers={"Content-Type": "video/mp4"}, timeout=900)
     return "ingested %d %s -> %s" % (post_status, json.dumps(info), post_body[:160].decode("utf-8", "replace"))
 
