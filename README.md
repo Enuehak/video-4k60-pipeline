@@ -137,3 +137,15 @@ notebooks/colab_4k60_gpu.ipynb     # Colab T4: LTX-Video / 입력영상 → Real
 notebooks/kaggle_4k60_gpu.ipynb    # Kaggle T4 x2: 같은 파이프라인 (주 30시간 한도)
 nb/build_notebooks.py              # 두 노트북을 만드는 빌더(공통 코드 한 곳에서 관리)
 ```
+
+## 테스트 실행 결과 (2026-12-02, 실제 Actions 실행)
+
+| 실행 | 입력 | 산출물 (ffprobe 검증) | Run |
+|---|---|---|---|
+| `hevc_10bit` / `fast` / 4s | 테스트 클립 1080p30 | 3840x2160 · 60fps · 240프레임 · Main 10 · 7.8MiB | [46829445920](https://github.com/Enuehak/video-4k60-pipeline/actions/runs/46829445920) |
+| `hevc_10bit` / `motion` / 2s | 테스트 클립 1080p30 | 3840x2160 · 60fps · 120프레임 · Main 10 · 3.8MiB | [46829149919](https://github.com/Enuehak/video-4k60-pipeline/actions/runs/46829149919) |
+| `prores` / `fast` / 2s | 테스트 클립 1080p30 | 3840x2160 · 60fps · 120프레임 · ProRes 422 10-bit · 122MiB | [46827807158](https://github.com/Enuehak/video-4k60-pipeline/actions/runs/46827807158) |
+| `h264_hq` / `fast` / 3s | 테스트 클립 1080p30 | 3840x2160 · 60fps · 180프레임 · High · 9.9MiB | [46828379890](https://github.com/Enuehak/video-4k60-pipeline/actions/runs/46828379890) |
+| `hevc_10bit` / `fast` / 3s | `source_url` = Sintel trailer (854x480, 24fps) | 3840x2160 · 60fps · 180프레임 · Main 10 | [46829687401](https://github.com/Enuehak/video-4k60-pipeline/actions/runs/46829687401) |
+
+프레임 수가 모자란 실행은 일부러 실패로 처리됩니다(검증 게이트): [46828826107](https://github.com/Enuehak/video-4k60-pipeline/actions/runs/46828826107) → `Frames check: SHORT`, job exit 1. 이후 `tpad` + 정확한 프레임 수로 수정했습니다.
