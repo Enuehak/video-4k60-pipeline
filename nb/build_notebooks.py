@@ -129,35 +129,47 @@ print(probe(SRC))
 
 ESRGAN_CELL = '''
 if USE_REALESRGAN:
-    sh(["pip", "install", "-q", "basicsr", "facexlib", "gfpgan"], check=False)
-    if not pathlib.Path("/content/Real-ESRGAN").exists():
-        sh(["git", "clone", "-q", "--depth", "1",
-            "https://github.com/xinntao/Real-ESRGAN", "/content/Real-ESRGAN"])
-    weights = pathlib.Path("/content/Real-ESRGAN/weights/RealESRGAN_x4plus.pth")
-    if not weights.exists():
-        weights.parent.mkdir(parents=True, exist_ok=True)
-        sh(["wget", "-q", "-O", str(weights),
-            "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"])
+    try:
+        sh(["pip", "install", "-q", "basicsr", "facexlib", "gfpgan"], check=False)
+        # basicsr가 최신 torchvision에서 functional_tensor를 찾지 못하는 문제 보정
+        import torchvision
+        try:
+            import torchvision.transforms.functional_tensor  # noqa: F401
+        except Exception:
+            import torchvision.transforms.functional as _F
+            sys.modules["torchvision.transforms.functional_tensor"] = _F
 
-    src_info = probe(SRC)
-    outscale = 4 if src_info["width"] < 1000 else 2          # aim at 3840 wide
-    frames_in, frames_out = WORK / "frames", WORK / "frames_up"
-    for d in (frames_in, frames_out):
-        shutil.rmtree(d, ignore_errors=True)
-        d.mkdir(parents=True)
-    sh(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(SRC),
-        "-qscale:v", "1", str(frames_in / "%06d.png")])
-    sh(["python", "/content/Real-ESRGAN/inference_realesrgan.py",
-        "-n", "RealESRGAN_x4plus", "-i", str(frames_in), "-o", str(frames_out),
-        "--outscale", str(outscale), "--half", "--tile", "256", "--suffix", ""])
-    upscaled = WORK / "upscaled.mp4"
-    sh(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-        "-framerate", str(src_info["fps"]), "-i", str(frames_out / "%06d.png"),
-        "-i", str(SRC), "-map", "0:v", "-map", "1:a?", "-c:v", "libx264",
-        "-crf", "12", "-preset", "medium", "-pix_fmt", "yuv420p",
-        "-c:a", "copy", "-shortest", str(upscaled)])
-    SRC = upscaled
-    print(probe(SRC))
+        repo = pathlib.Path("/content/Real-ESRGAN")
+        if not repo.exists():
+            sh(["git", "clone", "-q", "--depth", "1",
+                "https://github.com/xinntao/Real-ESRGAN", str(repo)])
+        weights = repo / "weights/RealESRGAN_x4plus.pth"
+        if not weights.exists():
+            weights.parent.mkdir(parents=True, exist_ok=True)
+            sh(["wget", "-q", "-O", str(weights),
+                "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"])
+
+        info = probe(SRC)
+        outscale = 4 if info["width"] < 1000 else 2      # 3840 폭을 목표로
+        frames_in, frames_out = WORK / "frames", WORK / "frames_up"
+        for d in (frames_in, frames_out):
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir(parents=True)
+        sh(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(SRC),
+            "-qscale:v", "1", str(frames_in / "%06d.png")])
+        sh(["python", str(repo / "inference_realesrgan.py"),
+            "-n", "RealESRGAN_x4plus", "-i", str(frames_in), "-o", str(frames_out),
+            "--outscale", str(outscale), "--half", "--tile", "256", "--suffix", ""])
+        upscaled = WORK / "upscaled.mp4"
+        sh(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-framerate", str(info["fps"]), "-i", str(frames_out / "%06d.png"),
+            "-i", str(SRC), "-map", "0:v", "-map", "1:a?", "-c:v", "libx264",
+            "-crf", "12", "-preset", "medium", "-pix_fmt", "yuv420p",
+            "-c:a", "copy", "-shortest", str(upscaled)])
+        SRC = upscaled
+        print("Real-ESRGAN 업스케일 완료:", probe(SRC))
+    except Exception as exc:
+        print("Real-ESRGAN 실패 -> lanczos 업스케일로 계속:", type(exc).__name__, exc)
 else:
     print("Real-ESRGAN 건너뜀 (ffmpeg lanczos가 4K 규격을 맞춥니다)")
 '''
@@ -323,7 +335,7 @@ SRC_URL = ""            # 예: https://media.w3.org/2010/05/sintel/trailer.mp4
 PROMPT = "a cinematic drone shot over Seoul at golden hour, ultra detailed"
 DURATION = 4            # t2v/test 클립 길이(초)
 CODEC = "hevc_10bit"    # "hevc_10bit" | "prores" | "h264_hq"
-USE_REALESRGAN = False   # Real-ESRGAN 4K 업스케일 (프레임 단위, T4에서 느림; 필요하면 True)
+USE_REALESRGAN = True    # Real-ESRGAN 4K 업스케일 (실패하면 자동으로 lanczos)
 USE_RIFE = True         # RIFE 30->60fps 보간 (실패하면 minterpolate)
 HF_REPO = "Enuehak/video-4k60-masters"   # HF Dataset ID (비우면 업로드 안 함)
 GH_REPO = "Enuehak/video-4k60-pipeline"  # GitHub Release로도 받고 싶을 때
