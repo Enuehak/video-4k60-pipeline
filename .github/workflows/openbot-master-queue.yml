@@ -37,7 +37,7 @@ jobs:
 
       - name: Process the openbot.ink queue
         env:
-          VIDEO_API: https://openbot.ink
+          VIDEO_API: https://openbot-web2-enuehak-dev.apps.rm2.thpm.p1.openshiftapps.com
           MAX_JOBS: ${{ inputs.max_jobs || '2' }}
           MAX_SECONDS: "60"
         run: python3 scripts/queue_worker.py
