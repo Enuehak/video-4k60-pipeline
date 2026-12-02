@@ -180,8 +180,10 @@ def master(input_path: Path, outdir: Path, codec: str, interp: str, duration: fl
     out = outdir / f"master_{WIDTH}x{HEIGHT}_{FPS}fps_{codec}.{ext}"
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
-        "-i", str(input_path),
+        # trim the input, not the output: cutting afterwards can drop interpolated
+        # frames at the tail and leave the stream short of a full 60fps timeline.
         "-t", f"{duration}",
+        "-i", str(input_path),
         "-vf", build_filters(interp),
         "-r", str(FPS),
         *video_args,
@@ -195,11 +197,16 @@ def master(input_path: Path, outdir: Path, codec: str, interp: str, duration: fl
 
 
 def summarize(report: dict) -> None:
+    frames_ok = (
+        report["nb_frames"] <= 0
+        or report["nb_frames"] >= report["duration_s"] * FPS * 0.98
+    )
     ok = (
         report["width"] == WIDTH
         and report["height"] == HEIGHT
         and abs(report["fps"] - FPS) < 0.5
         and report["nb_frames"] > 0
+        and frames_ok
     )
     report["verified_4k60"] = ok
     lines = [
@@ -207,6 +214,7 @@ def summarize(report: dict) -> None:
         "",
         f"- **Resolution**: {report['width']}x{report['height']}",
         f"- **Frame rate**: {report['fps']} fps ({report['nb_frames']} frames)",
+        f"- **Frames check**: {'OK' if frames_ok else 'SHORT (dropped frames at the tail)'}",
         f"- **Codec**: {report['codec']} / {report['profile']} / {report['pix_fmt']}",
         f"- **Duration**: {report['duration_s']}s",
         f"- **Size**: {report['size_bytes'] / 1_048_576:.1f} MiB",
