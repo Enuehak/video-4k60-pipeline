@@ -1,5 +1,9 @@
 # 🎬 video-4k60-pipeline
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Enuehak/video-4k60-pipeline/blob/main/notebooks/colab_4k60_gpu.ipynb)
+[![Kaggle](https://img.shields.io/badge/Kaggle-Open%20Notebook-20BEFF?logo=kaggle&logoColor=white)](https://github.com/Enuehak/video-4k60-pipeline/blob/main/notebooks/kaggle_4k60_gpu.ipynb)
+[![4K60 Video Master](https://github.com/Enuehak/video-4k60-pipeline/actions/workflows/video-4k60.yml/badge.svg)](https://github.com/Enuehak/video-4k60-pipeline/actions/workflows/video-4k60.yml)
+
 GitHub Actions(**Public → Actions 시간 무제한 무료**)에서 영상을 **3840×2160 · 60fps · 10-bit** 마스터로
 만들어 GitHub Artifact와 Hugging Face Dataset에 저장하는 파이프라인입니다.
 
@@ -54,15 +58,27 @@ Step Summary와 로그에 출력됩니다. 미등록이면 Artifact만 올라가
 
 ### Colab
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Enuehak/video-4k60-pipeline/blob/main/notebooks/colab_4k60_gpu.ipynb)
+
+위 배지를 누르면 T4 러닝타임으로 **`notebooks/colab_4k60_gpu.ipynb`**가 바로 열립니다(모두 실행).
+입력 영상 또는 LTX-Video 텍스트→영상 → Real-ESRGAN 4K → RIFE 60fps → ffmpeg ProRes/10-bit HEVC → HF 업로드까지 한 번에 돕니다.
+
 ```python
 !pip -q install huggingface_hub
 from huggingface_hub import hf_hub_download
-p = hf_hub_download("Enuehak/video-4k60-masters", "<stamp>/hevc_10bit/master_3840x2160_60fps_hevc_10bit.mp4",
+p = hf_hub_download("Enuehak/video-4k60-masters", "<stamp>/master_3840x2160_60fps_hevc_10bit.mp4",
                     repo_type="dataset")   # HF_TOKEN 등록 시
 import shutil; shutil.copy(p, "/content/master_4k60.mp4")
 ```
 
+노트북 안에서 고르는 값: `MODE`(video/t2v/test) · `SRC_URL` · `PROMPT` · `CODEC` · `USE_REALESRGAN` · `USE_RIFE` · `HF_REPO`.
+
 ### Kaggle
+
+[![Kaggle](https://img.shields.io/badge/Kaggle-Open%20Notebook-20BEFF?logo=kaggle&logoColor=white)](https://github.com/Enuehak/video-4k60-pipeline/blob/main/notebooks/kaggle_4k60_gpu.ipynb)
+
+**`notebooks/kaggle_4k60_gpu.ipynb`**를 내려받아 [kaggle.com/code](https://www.kaggle.com/code) → *File → Import Notebook* 으로 올리면
+T4 ×2(주 30시간 한도)에서 같은 파이프라인이 실행됩니다. 토큰은 *Add-ons → Secrets* 에 `HF_TOKEN` 으로 넣으세요.
 
 ```python
 import subprocess
@@ -117,4 +133,7 @@ python3 scripts/master_4k60.py --codec hevc_10bit --interp fast --duration 4 \
 ```
 .github/workflows/video-4k60.yml   # workflow_dispatch 트리거, artifact 업로드
 scripts/master_4k60.py             # 다운로드 → 4K60 마스터링 → ffprobe 검증 → HF 업로드
+notebooks/colab_4k60_gpu.ipynb     # Colab T4: LTX-Video / 입력영상 → Real-ESRGAN 4K → RIFE 60fps → 인코딩 → 전달
+notebooks/kaggle_4k60_gpu.ipynb    # Kaggle T4 x2: 같은 파이프라인 (주 30시간 한도)
+nb/build_notebooks.py              # 두 노트북을 만드는 빌더(공통 코드 한 곳에서 관리)
 ```
