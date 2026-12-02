@@ -1,0 +1,98 @@
+name: 4K60 Video Master
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "원본 영상 URL (비우면 테스트 클립 자동 생성)"
+        required: false
+        default: ""
+      prompt:
+        description: "텍스트 프롬프트 (메타데이터/샘플 클립 라벨)"
+        required: false
+        default: ""
+      codec:
+        description: "출력 코덱"
+        type: choice
+        required: true
+        default: hevc_10bit
+        options:
+          - hevc_10bit
+          - prores
+          - h264_hq
+      interp:
+        description: "60fps 변환 방식 (fast=프레임 복제, motion=minterpolate 모션보간)"
+        type: choice
+        required: true
+        default: fast
+        options:
+          - fast
+          - motion
+      duration:
+        description: "마스터 길이(초)"
+        required: false
+        default: "4"
+      hf_repo_id:
+        description: "업로드할 HF Dataset ID (HF_TOKEN 시크릿이 있을 때만 동작)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 4k60-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  master:
+    name: master (${{ inputs.codec }}, ${{ inputs.interp }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show runner and tools
+        run: |
+          df -h / | tail -1
+          nproc
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -hide_banner -version | head -1
+
+      - name: Python deps
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet "huggingface_hub>=0.25" yt-dlp
+
+      - name: Master to 3840x2160 60fps
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python3 scripts/master_4k60.py \
+            --source-url "${{ inputs.source_url }}" \
+            --prompt "${{ inputs.prompt }}" \
+            --codec "${{ inputs.codec }}" \
+            --interp "${{ inputs.interp }}" \
+            --duration "${{ inputs.duration }}" \
+            --hf-repo-id "${{ inputs.hf_repo_id }}"
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 4k60-master-${{ inputs.codec }}-${{ github.run_id }}
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 0   # video is already compressed
+
+      - name: Where to download
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "Artifact: \`4k60-master-${{ inputs.codec }}-${{ github.run_id }}\`"
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "$GITHUB_STEP_SUMMARY"
