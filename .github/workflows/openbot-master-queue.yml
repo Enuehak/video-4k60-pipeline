@@ -1,0 +1,44 @@
+name: openbot 60fps master queue
+
+# Picks up finished openbot.ink clips and returns a 60 fps master to the site.
+# No repository secrets are needed: the queue and the one-time ingest key come
+# from the public API, and the workflow only needs ffmpeg + python.
+
+on:
+  schedule:
+      - cron: "*/5 * * * *"
+        workflow_dispatch:
+            inputs:
+                  max_jobs:
+                          description: "how many queue items to process in this run"
+                                  required: false
+                                          default: "2"
+
+                                          permissions:
+                                            contents: read
+
+                                            concurrency:
+                                              group: openbot-master-queue
+                                                cancel-in-progress: false
+
+                                                jobs:
+                                                  master:
+                                                      runs-on: ubuntu-latest
+                                                          timeout-minutes: 60
+                                                              steps:
+                                                                    - uses: actions/checkout@v4
+
+                                                                          - name: ffmpeg
+                                                                                  run: |
+                                                                                            if ! command -v ffmpeg >/dev/null 2>&1; then
+                                                                                                        sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+                                                                                                                  fi
+                                                                                                                            ffmpeg -hide_banner -version | head -1
+                                                                                                                            
+                                                                                                                                  - name: Process the openbot.ink queue
+                                                                                                                                          env:
+                                                                                                                                                    VIDEO_API: https://openbot.ink
+                                                                                                                                                              MAX_JOBS: ${{ inputs.max_jobs || '2' }}
+                                                                                                                                                                        MAX_SECONDS: "60"
+                                                                                                                                                                                run: python3 scripts/queue_worker.py
+                                                                                                                                                                                
