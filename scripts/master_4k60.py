@@ -168,6 +168,9 @@ def build_filters(interp: str) -> str:
     return ",".join(
         [
             interp_filter,
+            # minterpolate can end a hair short on timestamps; clone the tail so the
+            # -frames:v cap below always fills a full 60fps timeline.
+            "tpad=stop_mode=clone:stop_duration=1",
             f"scale={WIDTH}:{HEIGHT}:flags=lanczos+accurate_rnd+full_chroma_int",
             "unsharp=5:5:0.8:3:3:0.4",
             "setsar=1",
@@ -177,6 +180,7 @@ def build_filters(interp: str) -> str:
 
 def master(input_path: Path, outdir: Path, codec: str, interp: str, duration: float) -> Path:
     video_args, ext, _ = CODECS[codec]
+    frames = max(1, int(round(duration * FPS)))
     out = outdir / f"master_{WIDTH}x{HEIGHT}_{FPS}fps_{codec}.{ext}"
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
@@ -186,6 +190,7 @@ def master(input_path: Path, outdir: Path, codec: str, interp: str, duration: fl
         "-i", str(input_path),
         "-vf", build_filters(interp),
         "-r", str(FPS),
+        "-frames:v", str(frames),
         *video_args,
         "-map_metadata", "-1",
         "-metadata", f"title=4K60 master ({codec})",
@@ -298,11 +303,14 @@ def main() -> int:
     src = probe(input_path)
     print("source: " + json.dumps(src), flush=True)
 
-    master_path = master(input_path, outdir, args.codec, args.interp, args.duration)
+    src_duration = float(src.get("duration_s") or 0.0)
+    effective = min(args.duration, src_duration) if src_duration > 0 else args.duration
+    master_path = master(input_path, outdir, args.codec, args.interp, effective)
     report = probe(master_path)
     report.update(
         codec_requested=args.codec,
         interp=args.interp,
+        target_duration_s=round(effective, 3),
         source={"url": args.source_url or None,
                 "prompt": args.prompt or None,
                 "probe": src},
